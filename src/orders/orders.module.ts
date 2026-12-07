@@ -7,6 +7,7 @@ import { AuthModule } from '../auth/auth.module';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { PaystackController } from './paystack.controller';
 import { StripeController } from './stripe.controller';
+import { KrediController } from './kredi.controller';
 import { Product, ProductSchema } from '../products/schemas/product.schema';
 import { Coupon, CouponSchema } from '../coupons/coupon.schema';
 import { Setting, SettingSchema } from '../settings/schemas/setting.schema';
@@ -22,7 +23,7 @@ import { Setting, SettingSchema } from '../settings/schemas/setting.schema';
       { name: Setting.name, schema: SettingSchema },
     ]),
   ],
-  controllers: [OrdersController, PaystackController, StripeController],
+  controllers: [OrdersController, PaystackController, StripeController, KrediController],
   providers: [OrdersService],
 })
 export class OrdersModule {}

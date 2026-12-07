@@ -47,11 +47,9 @@ export class OrdersService {
   }
 
   private get paymentsMock(): boolean {
-    return (
-      process.env.PAYMENTS_MOCK === 'true' ||
-      process.env.NODE_ENV !== 'production' ||
-      !process.env.PAYSTACK_SECRET_KEY
-    );
+    // Only the explicit flag enables mock payments. Missing production keys
+    // must fail closed, never silently mark an order as paid.
+    return process.env.PAYMENTS_MOCK === 'true';
   }
 
   private async getStoreSettings(): Promise<any> {
@@ -276,16 +274,34 @@ export class OrdersService {
       : Math.round((discountedSubtotal + shippingFee + tax) * 100) / 100;
 
     const orderNumber = await this.generateOrderNumber();
-    const paymentMethod = createOrderDto.paymentMethod || 'paystack';
+    const paymentMethod = createOrderDto.paymentMethod || 'kredi';
     const callbackUrl = this.buildCallbackUrl(orderNumber, createOrderDto.callback_url);
 
+    let krediResponse: any = null;
     let paystackResponse: any = null;
     let stripeResponse: any = null;
     let paymentStatus = 'Unpaid';
     let status = 'Pending';
     let paymentReference = '';
 
-    if (paymentMethod === 'paystack') {
+    if (paymentMethod === 'kredi') {
+      if (this.paymentsMock) {
+        paymentReference = `mock_kredi_${orderNumber}`;
+        krediResponse = {
+          authorization_url: `${callbackUrl}&reference=${paymentReference}`,
+          payment_link: `${callbackUrl}&reference=${paymentReference}`,
+          reference: paymentReference
+        };
+      } else {
+        krediResponse = await this.createKrediPaymentLink(
+          orderNumber,
+          totalAmount,
+          customer,
+          callbackUrl,
+        );
+        paymentReference = orderNumber;
+      }
+    } else if (paymentMethod === 'paystack') {
       const secretKey = (process.env.PAYSTACK_SECRET_KEY || '').replace(/^["']|["']$/g, '').trim();
       if (this.paymentsMock || !secretKey) {
         paymentReference = `mock_paystack_${orderNumber}`;
@@ -401,6 +417,10 @@ export class OrdersService {
       statusHistory: [{ status, changedAt: new Date(), note: 'Order created' }],
       notes: createOrderDto.notes,
     };
+    if (paymentMethod === 'kredi') {
+      orderPayload.krediReference = paymentReference;
+      orderPayload.paymentReference = paymentReference;
+    }
     if (paymentMethod === 'paystack') {
       orderPayload.paystackReference = paymentReference;
       orderPayload.paymentReference = paymentReference;
@@ -430,6 +450,7 @@ export class OrdersService {
 
     return {
       order: savedOrder,
+      kredi: krediResponse,
       paystack: paystackResponse,
       stripe: stripeResponse,
     };
@@ -628,6 +649,186 @@ export class OrdersService {
     return order;
   }
 
+
+  private getKrediConfig() {
+    const secret = (process.env.KREDI_SECRET_KEY || '').replace(/^["']|["']$/g, '').trim();
+    const apiKey = (process.env.KREDI_API_KEY || '').replace(/^["']|["']$/g, '').trim();
+    const baseUrl = (
+      process.env.KREDI_BASE_URL || 'https://api.thekredibank.com'
+    ).replace(/\/+$/, '');
+    return { secret, apiKey, baseUrl };
+  }
+
+  private async createKrediPaymentLink(
+    orderNumber: string,
+    totalAmount: number,
+    customer: any,
+    callbackUrl: string,
+  ): Promise<any> {
+    const { secret, apiKey, baseUrl } = this.getKrediConfig();
+    if (!secret || !apiKey) {
+      throw new BadRequestException(
+        'Kredi is not configured. Please add KREDI_SECRET_KEY and KREDI_API_KEY.',
+      );
+    }
+
+    const configuredPublicApi = (process.env.PUBLIC_API_URL || '').trim();
+    const publicApiUrl = (
+      configuredPublicApi &&
+      !/localhost|127\.0\.0\.1|api\.jasmarkids\.com/i.test(configuredPublicApi)
+        ? configuredPublicApi
+        : 'https://kidies-backend-7ald.onrender.com'
+    ).replace(/\/+$/, '');
+    const webhookUrl =
+      process.env.KREDI_WEBHOOK_URL || `${publicApiUrl}/webhook/kredi`;
+
+    let response: any;
+    try {
+      const httpResponse = await fetch(`${baseUrl}/api/link/generate`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${secret}`,
+          'x-api-key': apiKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          transaction_ref: orderNumber,
+          amount: Number(Number(totalAmount).toFixed(2)),
+          currency: 'NGN',
+          webhook_url: webhookUrl,
+          redirect_url: callbackUrl,
+          customer_name: `${customer?.firstName || ''} ${customer?.lastName || ''}`.trim(),
+          customer_email: customer?.email || '',
+          customer_phone_no: customer?.phone || '',
+        }),
+      });
+      const raw = await httpResponse.text();
+      try {
+        response = raw ? JSON.parse(raw) : {};
+      } catch {
+        response = { message: raw };
+      }
+      if (!httpResponse.ok) {
+        throw new Error(
+          response?.message || response?.error || `Kredi returned ${httpResponse.status}`,
+        );
+      }
+    } catch (err: any) {
+      this.logger.error(`Kredi payment link creation failed: ${err?.message}`);
+      throw new BadRequestException(
+        'Kredi could not create a payment link. Please try again or choose cash on delivery.',
+      );
+    }
+
+    const data = response?.data || response;
+    const url =
+      data?.link ||
+      data?.payment_link ||
+      data?.paymentLink ||
+      data?.payment_url ||
+      data?.paymentUrl ||
+      data?.authorization_url ||
+      data?.checkout_url ||
+      data?.checkoutUrl ||
+      data?.url ||
+      data?.data?.link ||
+      data?.data?.payment_link ||
+      data?.data?.payment_url ||
+      data?.data?.authorization_url ||
+      response?.link ||
+      response?.payment_link ||
+      response?.url;
+    if (!url || typeof url !== 'string') {
+      this.logger.error(`Kredi response did not contain a payment URL: ${JSON.stringify(response)}`);
+      throw new BadRequestException('Kredi did not return a payment link.');
+    }
+
+    return {
+      authorization_url: url,
+      payment_link: url,
+      reference: orderNumber,
+      provider: 'kredi',
+      customerEmail: customer?.email,
+    };
+  }
+
+  private krediPaymentSucceeded(record: any): boolean {
+    const status = String(
+      record?.transaction_status ||
+      record?.status ||
+      record?.payment_status ||
+      record?.transactionStatus ||
+      '',
+    ).toLowerCase();
+    return /success|successful|paid|completed|approved|confirmed/.test(status);
+  }
+
+  async verifyKrediPayment(orderNumber: string): Promise<boolean> {
+    const { secret, apiKey, baseUrl } = this.getKrediConfig();
+    if (!secret || !apiKey) return false;
+    try {
+      const response = await fetch(
+        `${baseUrl}/api/payment?perpage=50&keyword=${encodeURIComponent(orderNumber)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${secret}`,
+            'x-api-key': apiKey,
+          },
+        },
+      );
+      if (!response.ok) return false;
+      const result: any = await response.json();
+      const raw = result?.data?.data ?? result?.data ?? result?.payments ?? [];
+      const records = Array.isArray(raw) ? raw : [raw];
+      return records.some((record) => {
+        const reference =
+          record?.transaction_ref ||
+          record?.transactionRef ||
+          record?.reference ||
+          record?.order_id ||
+          record?.orderId;
+        return (
+          this.krediPaymentSucceeded(record) &&
+          String(reference || '').includes(orderNumber)
+        );
+      });
+    } catch (err: any) {
+      this.logger.warn(`Kredi payment verification failed: ${err?.message}`);
+      return false;
+    }
+  }
+
+  async markKrediPaid(
+    orderNumber: string,
+    amount?: number,
+    providerReference?: string,
+  ): Promise<Order | null> {
+    const order = await this.orderModel.findOne({
+      $or: [{ orderNumber }, { krediReference: orderNumber }],
+    });
+    if (!order) return null;
+    if (order.paymentStatus === 'Paid') return order;
+
+    if (amount !== undefined && Number.isFinite(amount) && amount + 1 < Number(order.totalAmount)) {
+      this.logger.warn(
+        `Kredi amount mismatch for ${orderNumber}: received ${amount}, expected ${order.totalAmount}`,
+      );
+      return null;
+    }
+
+    order.paymentStatus = 'Paid';
+    order.paidAt = new Date();
+    if (order.status === 'Pending') order.status = 'Processing';
+    order.krediReference = providerReference || orderNumber;
+    order.paymentReference = order.paymentReference || orderNumber;
+    order.statusHistory = [
+      ...(order.statusHistory || []),
+      { status: order.status, changedAt: new Date(), note: 'Payment confirmed via Kredi' },
+    ];
+    await order.save();
+    return order;
+  }
+
   /**
    * Called by the storefront when the customer returns from a payment provider.
    * In mock mode this simply marks the order paid; in live mode the provider is
@@ -655,7 +856,12 @@ export class OrdersService {
       return order;
     }
 
-    if (order.paymentMethod === 'paystack') {
+    if (order.paymentMethod === 'kredi') {
+      const confirmed = await this.verifyKrediPayment(orderNumber);
+      if (!confirmed) {
+        throw new BadRequestException('Payment has not been completed yet');
+      }
+    } else if (order.paymentMethod === 'paystack') {
       const secretKey = (process.env.PAYSTACK_SECRET_KEY || '').trim();
       const response = await fetch(
         `https://api.paystack.co/transaction/verify/${encodeURIComponent(referenceValue)}`,
@@ -685,7 +891,7 @@ export class OrdersService {
 
   async markPaidByReference(reference: string, sessionId?: string): Promise<Order | null> {
     const filter: any = {
-      $or: [{ paystackReference: reference }, { paymentReference: reference }, { stripeSessionId: sessionId }],
+      $or: [{ paystackReference: reference }, { paymentReference: reference }, { krediReference: reference }, { stripeSessionId: sessionId }],
     };
     const order = await this.orderModel.findOne(filter);
     if (!order || order.paymentStatus === 'Paid') return order || null;

@@ -25,6 +25,7 @@ export declare class Order {
     currency: string;
     paymentMethod: string;
     paystackReference: string;
+    krediReference: string;
     stripeSessionId: string;
     paymentReference: string;
     status: string;
@@ -152,6 +153,15 @@ export declare const OrderSchema: import("mongoose").Schema<Order, import("mongo
         id: string;
     }>> | undefined;
     paystackReference?: import("mongoose").SchemaDefinitionProperty<string, Order, Document<unknown, {}, Order, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<Order & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    krediReference?: import("mongoose").SchemaDefinitionProperty<string, Order, Document<unknown, {}, Order, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<Order & {
         _id: Types.ObjectId;

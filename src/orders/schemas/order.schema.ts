@@ -67,13 +67,16 @@ export class Order {
   currency: string;
 
   @Prop({
-    enum: ['paystack', 'stripe', 'cash_on_delivery', 'check'],
-    default: 'paystack',
+    enum: ['kredi', 'paystack', 'stripe', 'cash_on_delivery', 'check'],
+    default: 'kredi',
   })
   paymentMethod: string;
 
   @Prop({ type: String })
   paystackReference: string;
+
+  @Prop({ type: String })
+  krediReference: string;
 
   @Prop({ type: String })
   stripeSessionId: string;

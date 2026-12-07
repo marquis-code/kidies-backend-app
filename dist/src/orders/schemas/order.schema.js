@@ -33,6 +33,7 @@ let Order = class Order {
     currency;
     paymentMethod;
     paystackReference;
+    krediReference;
     stripeSessionId;
     paymentReference;
     status;
@@ -95,8 +96,8 @@ __decorate([
 ], Order.prototype, "currency", void 0);
 __decorate([
     (0, mongoose_1.Prop)({
-        enum: ['paystack', 'stripe', 'cash_on_delivery', 'check'],
-        default: 'paystack',
+        enum: ['kredi', 'paystack', 'stripe', 'cash_on_delivery', 'check'],
+        default: 'kredi',
     }),
     __metadata("design:type", String)
 ], Order.prototype, "paymentMethod", void 0);
@@ -104,6 +105,10 @@ __decorate([
     (0, mongoose_1.Prop)({ type: String }),
     __metadata("design:type", String)
 ], Order.prototype, "paystackReference", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: String }),
+    __metadata("design:type", String)
+], Order.prototype, "krediReference", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: String }),
     __metadata("design:type", String)

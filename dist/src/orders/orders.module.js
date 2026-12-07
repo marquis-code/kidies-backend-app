@@ -16,6 +16,7 @@ const auth_module_1 = require("../auth/auth.module");
 const audit_logs_module_1 = require("../audit-logs/audit-logs.module");
 const paystack_controller_1 = require("./paystack.controller");
 const stripe_controller_1 = require("./stripe.controller");
+const kredi_controller_1 = require("./kredi.controller");
 const product_schema_1 = require("../products/schemas/product.schema");
 const coupon_schema_1 = require("../coupons/coupon.schema");
 const setting_schema_1 = require("../settings/schemas/setting.schema");
@@ -34,7 +35,7 @@ exports.OrdersModule = OrdersModule = __decorate([
                 { name: setting_schema_1.Setting.name, schema: setting_schema_1.SettingSchema },
             ]),
         ],
-        controllers: [orders_controller_1.OrdersController, paystack_controller_1.PaystackController, stripe_controller_1.StripeController],
+        controllers: [orders_controller_1.OrdersController, paystack_controller_1.PaystackController, stripe_controller_1.StripeController, kredi_controller_1.KrediController],
         providers: [orders_service_1.OrdersService],
     })
 ], OrdersModule);
