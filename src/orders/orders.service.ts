@@ -674,10 +674,9 @@ export class OrdersService {
 
     const configuredPublicApi = (process.env.PUBLIC_API_URL || '').trim();
     const publicApiUrl = (
-      configuredPublicApi &&
-      !/localhost|127\.0\.0\.1|api\.jasmarkids\.com/i.test(configuredPublicApi)
+      configuredPublicApi && !/localhost|127\.0\.0\.1/i.test(configuredPublicApi)
         ? configuredPublicApi
-        : 'https://kidies-backend-7ald.onrender.com'
+        : 'https://api.jasmarkids.com'
     ).replace(/\/+$/, '');
     const webhookUrl =
       process.env.KREDI_WEBHOOK_URL || `${publicApiUrl}/webhook/kredi`;

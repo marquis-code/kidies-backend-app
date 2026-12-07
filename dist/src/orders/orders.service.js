@@ -610,10 +610,9 @@ let OrdersService = OrdersService_1 = class OrdersService {
             throw new common_1.BadRequestException('Kredi is not configured. Please add KREDI_SECRET_KEY and KREDI_API_KEY.');
         }
         const configuredPublicApi = (process.env.PUBLIC_API_URL || '').trim();
-        const publicApiUrl = (configuredPublicApi &&
-            !/localhost|127\.0\.0\.1|api\.jasmarkids\.com/i.test(configuredPublicApi)
+        const publicApiUrl = (configuredPublicApi && !/localhost|127\.0\.0\.1/i.test(configuredPublicApi)
             ? configuredPublicApi
-            : 'https://kidies-backend-7ald.onrender.com').replace(/\/+$/, '');
+            : 'https://api.jasmarkids.com').replace(/\/+$/, '');
         const webhookUrl = process.env.KREDI_WEBHOOK_URL || `${publicApiUrl}/webhook/kredi`;
         let response;
         try {
