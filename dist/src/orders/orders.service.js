@@ -599,7 +599,11 @@ let OrdersService = OrdersService_1 = class OrdersService {
     getKrediConfig() {
         const secret = (process.env.KREDI_SECRET_KEY || '').replace(/^["']|["']$/g, '').trim();
         const apiKey = (process.env.KREDI_API_KEY || '').replace(/^["']|["']$/g, '').trim();
-        const baseUrl = (process.env.KREDI_BASE_URL || 'https://collection-api.kredimfb.com').replace(/\/+$/, '');
+        const rawBaseUrl = (process.env.KREDI_BASE_URL || 'https://collection-api.kredimfb.com')
+            .replace(/^["']|["']$/g, '')
+            .trim()
+            .replace(/\/+$/, '');
+        const baseUrl = rawBaseUrl || 'https://collection-api.kredimfb.com';
         return { secret, apiKey, baseUrl };
     }
     normalizeKrediPhone(rawPhone) {
@@ -634,6 +638,7 @@ let OrdersService = OrdersService_1 = class OrdersService {
             const httpResponse = await fetch(`${baseUrl}/api/link/generate`, {
                 method: 'POST',
                 headers: {
+                    Accept: 'application/json',
                     Authorization: `Bearer ${secret}`,
                     'x-api-key': apiKey,
                     'Content-Type': 'application/json',
@@ -657,15 +662,23 @@ let OrdersService = OrdersService_1 = class OrdersService {
                 response = raw ? JSON.parse(raw) : {};
             }
             catch {
-                response = { message: raw };
+                response = { message: /<html/i.test(raw) ? 'Unauthenticated or rejected by Kredi.' : raw };
             }
             if (!httpResponse.ok) {
+                const host = (() => {
+                    try {
+                        return new URL(baseUrl).host;
+                    }
+                    catch {
+                        return baseUrl;
+                    }
+                })();
                 const detail = response?.message ||
                     response?.error ||
                     (response?.errors ? JSON.stringify(response.errors) : '') ||
                     `Kredi returned ${httpResponse.status}`;
-                this.logger.error(`Kredi /api/link/generate failed (${httpResponse.status}) for ${orderNumber}: ${raw}`);
-                throw new common_1.BadRequestException(`Kredi payment link error (${httpResponse.status}): ${detail}`);
+                this.logger.error(`Kredi /api/link/generate failed (${httpResponse.status} on ${host}) for ${orderNumber}: ${raw.slice(0, 500)}`);
+                throw new common_1.BadRequestException(`Kredi payment link error (${httpResponse.status} on ${host}): ${detail}`);
             }
         }
         catch (err) {
@@ -732,6 +745,7 @@ let OrdersService = OrdersService_1 = class OrdersService {
                 const verifyRes = await fetch(`${baseUrl}/api/verify`, {
                     method: 'POST',
                     headers: {
+                        Accept: 'application/json',
                         Authorization: `Bearer ${secret}`,
                         'x-api-key': apiKey,
                         'Content-Type': 'application/json',
@@ -753,6 +767,7 @@ let OrdersService = OrdersService_1 = class OrdersService {
         try {
             const response = await fetch(`${baseUrl}/api/payment?perpage=50&keyword=${encodeURIComponent(orderNumber)}`, {
                 headers: {
+                    Accept: 'application/json',
                     Authorization: `Bearer ${secret}`,
                     'x-api-key': apiKey,
                 },

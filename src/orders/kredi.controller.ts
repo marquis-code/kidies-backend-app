@@ -22,10 +22,13 @@ export class KrediController {
     @Headers('signature') signature: string,
   ) {
     const body = req.body || {};
-    const secret =
+    const secret = (
       process.env.KREDI_SECRET_KEY ||
       this.configService.get<string>('KREDI_SECRET_KEY') ||
-      '';
+      ''
+    )
+      .replace(/^["']|["']$/g, '')
+      .trim();
 
     if (!secret) {
       this.logger.error('Kredi webhook rejected: KREDI_SECRET_KEY is not configured');

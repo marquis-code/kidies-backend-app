@@ -657,9 +657,13 @@ export class OrdersService {
   private getKrediConfig() {
     const secret = (process.env.KREDI_SECRET_KEY || '').replace(/^["']|["']$/g, '').trim();
     const apiKey = (process.env.KREDI_API_KEY || '').replace(/^["']|["']$/g, '').trim();
-    const baseUrl = (
+    const rawBaseUrl = (
       process.env.KREDI_BASE_URL || 'https://collection-api.kredimfb.com'
-    ).replace(/\/+$/, '');
+    )
+      .replace(/^["']|["']$/g, '')
+      .trim()
+      .replace(/\/+$/, '');
+    const baseUrl = rawBaseUrl || 'https://collection-api.kredimfb.com';
     return { secret, apiKey, baseUrl };
   }
 
@@ -704,6 +708,7 @@ export class OrdersService {
       const httpResponse = await fetch(`${baseUrl}/api/link/generate`, {
         method: 'POST',
         headers: {
+          Accept: 'application/json',
           Authorization: `Bearer ${secret}`,
           'x-api-key': apiKey,
           'Content-Type': 'application/json',
@@ -726,19 +731,26 @@ export class OrdersService {
       try {
         response = raw ? JSON.parse(raw) : {};
       } catch {
-        response = { message: raw };
+        response = { message: /<html/i.test(raw) ? 'Unauthenticated or rejected by Kredi.' : raw };
       }
       if (!httpResponse.ok) {
+        const host = (() => {
+          try {
+            return new URL(baseUrl).host;
+          } catch {
+            return baseUrl;
+          }
+        })();
         const detail =
           response?.message ||
           response?.error ||
           (response?.errors ? JSON.stringify(response.errors) : '') ||
           `Kredi returned ${httpResponse.status}`;
         this.logger.error(
-          `Kredi /api/link/generate failed (${httpResponse.status}) for ${orderNumber}: ${raw}`,
+          `Kredi /api/link/generate failed (${httpResponse.status} on ${host}) for ${orderNumber}: ${raw.slice(0, 500)}`,
         );
         throw new BadRequestException(
-          `Kredi payment link error (${httpResponse.status}): ${detail}`,
+          `Kredi payment link error (${httpResponse.status} on ${host}): ${detail}`,
         );
       }
     } catch (err: any) {
@@ -816,6 +828,7 @@ export class OrdersService {
         const verifyRes = await fetch(`${baseUrl}/api/verify`, {
           method: 'POST',
           headers: {
+            Accept: 'application/json',
             Authorization: `Bearer ${secret}`,
             'x-api-key': apiKey,
             'Content-Type': 'application/json',
@@ -841,6 +854,7 @@ export class OrdersService {
         `${baseUrl}/api/payment?perpage=50&keyword=${encodeURIComponent(orderNumber)}`,
         {
           headers: {
+            Accept: 'application/json',
             Authorization: `Bearer ${secret}`,
             'x-api-key': apiKey,
           },
