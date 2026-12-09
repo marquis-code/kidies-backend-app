@@ -614,7 +614,10 @@ let OrdersService = OrdersService_1 = class OrdersService {
             ? configuredPublicApi
             : 'https://api.jasmarkids.com').replace(/\/+$/, '');
         const webhookUrl = process.env.KREDI_WEBHOOK_URL || `${publicApiUrl}/webhook/kredi`;
+        const firstName = String(customer?.firstName || '').trim() || 'Customer';
+        const lastName = String(customer?.lastName || '').trim() || 'Customer';
         let response;
+        let raw = '';
         try {
             const httpResponse = await fetch(`${baseUrl}/api/link/generate`, {
                 method: 'POST',
@@ -629,12 +632,15 @@ let OrdersService = OrdersService_1 = class OrdersService {
                     currency: 'NGN',
                     webhook_url: webhookUrl,
                     redirect_url: callbackUrl,
-                    customer_name: `${customer?.firstName || ''} ${customer?.lastName || ''}`.trim(),
-                    customer_email: customer?.email || '',
-                    customer_phone_no: customer?.phone || '',
+                    customer: {
+                        first_name: firstName,
+                        last_name: lastName,
+                        email: customer?.email || '',
+                        phone_number: customer?.phone || '',
+                    },
                 }),
             });
-            const raw = await httpResponse.text();
+            raw = await httpResponse.text();
             try {
                 response = raw ? JSON.parse(raw) : {};
             }
@@ -642,10 +648,18 @@ let OrdersService = OrdersService_1 = class OrdersService {
                 response = { message: raw };
             }
             if (!httpResponse.ok) {
-                throw new Error(response?.message || response?.error || `Kredi returned ${httpResponse.status}`);
+                const detail = response?.message ||
+                    response?.error ||
+                    (response?.errors ? JSON.stringify(response.errors) : '') ||
+                    `Kredi returned ${httpResponse.status}`;
+                this.logger.error(`Kredi /api/link/generate failed (${httpResponse.status}) for ${orderNumber}: ${raw}`);
+                throw new common_1.BadRequestException(`Kredi payment link error (${httpResponse.status}): ${detail}`);
             }
         }
         catch (err) {
+            if (err instanceof common_1.BadRequestException) {
+                throw err;
+            }
             this.logger.error(`Kredi payment link creation failed: ${err?.message}`);
             throw new common_1.BadRequestException('Kredi could not create a payment link. Please try again or choose cash on delivery.');
         }
