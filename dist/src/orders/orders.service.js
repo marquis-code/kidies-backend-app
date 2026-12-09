@@ -383,7 +383,7 @@ let OrdersService = OrdersService_1 = class OrdersService {
             notes: createOrderDto.notes,
         };
         if (paymentMethod === 'kredi') {
-            orderPayload.krediReference = paymentReference;
+            orderPayload.krediReference = krediResponse?.payment_id || paymentReference;
             orderPayload.paymentReference = paymentReference;
         }
         if (paymentMethod === 'paystack') {
@@ -601,8 +601,22 @@ let OrdersService = OrdersService_1 = class OrdersService {
     getKrediConfig() {
         const secret = (process.env.KREDI_SECRET_KEY || '').replace(/^["']|["']$/g, '').trim();
         const apiKey = (process.env.KREDI_API_KEY || '').replace(/^["']|["']$/g, '').trim();
-        const baseUrl = (process.env.KREDI_BASE_URL || 'https://api.thekredibank.com').replace(/\/+$/, '');
+        const baseUrl = (process.env.KREDI_BASE_URL || 'https://collection-api.kredimfb.com').replace(/\/+$/, '');
         return { secret, apiKey, baseUrl };
+    }
+    normalizeKrediPhone(rawPhone) {
+        const digits = String(rawPhone || '').replace(/\D/g, '');
+        if (digits.length === 11 && digits.startsWith('0'))
+            return digits;
+        if (digits.startsWith('2340') && digits.length >= 14)
+            return digits.slice(3, 14);
+        if (digits.startsWith('234') && digits.length >= 13)
+            return `0${digits.slice(3, 13)}`;
+        if (digits.length === 10)
+            return `0${digits}`;
+        if (digits.length > 11)
+            return `0${digits.slice(-10)}`;
+        return '08000000000';
     }
     async createKrediPaymentLink(orderNumber, totalAmount, customer, callbackUrl) {
         const { secret, apiKey, baseUrl } = this.getKrediConfig();
@@ -636,7 +650,7 @@ let OrdersService = OrdersService_1 = class OrdersService {
                         first_name: firstName,
                         last_name: lastName,
                         email: customer?.email || '',
-                        phone_number: customer?.phone || '',
+                        phone_number: this.normalizeKrediPhone(customer?.phone),
                     },
                 }),
             });
@@ -686,26 +700,55 @@ let OrdersService = OrdersService_1 = class OrdersService {
             this.logger.error(`Kredi response did not contain a payment URL: ${JSON.stringify(response)}`);
             throw new common_1.BadRequestException('Kredi did not return a payment link.');
         }
+        const paymentId = url.split('/').filter(Boolean).pop() || '';
         return {
             authorization_url: url,
             payment_link: url,
+            payment_id: paymentId,
             reference: orderNumber,
             provider: 'kredi',
             customerEmail: customer?.email,
         };
     }
     krediPaymentSucceeded(record) {
-        const status = String(record?.transaction_status ||
+        if (Number(record?.transaction_status) === 2 || Number(record?.transaction_completion) === 1) {
+            return true;
+        }
+        const status = String(record?.transaction_status_message ||
             record?.status ||
             record?.payment_status ||
             record?.transactionStatus ||
+            record?.transaction_status ||
             '').toLowerCase();
         return /success|successful|paid|completed|approved|confirmed/.test(status);
     }
-    async verifyKrediPayment(orderNumber) {
+    async verifyKrediPayment(orderNumber, paymentId) {
         const { secret, apiKey, baseUrl } = this.getKrediConfig();
         if (!secret || !apiKey)
             return false;
+        if (paymentId && paymentId !== orderNumber) {
+            try {
+                const verifyRes = await fetch(`${baseUrl}/api/verify`, {
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Bearer ${secret}`,
+                        'x-api-key': apiKey,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ payment_id: paymentId }),
+                });
+                const verifyJson = await verifyRes.json().catch(() => ({}));
+                if (verifyRes.ok &&
+                    (/success|successful/i.test(String(verifyJson?.message || '')) ||
+                        Number(verifyJson?.data?.status) === 1 ||
+                        Number(verifyJson?.data?.status) === 2)) {
+                    return true;
+                }
+            }
+            catch (err) {
+                this.logger.warn(`Kredi /api/verify failed for ${orderNumber}: ${err?.message}`);
+            }
+        }
         try {
             const response = await fetch(`${baseUrl}/api/payment?perpage=50&keyword=${encodeURIComponent(orderNumber)}`, {
                 headers: {
@@ -781,7 +824,7 @@ let OrdersService = OrdersService_1 = class OrdersService {
             return order;
         }
         if (order.paymentMethod === 'kredi') {
-            const confirmed = await this.verifyKrediPayment(orderNumber);
+            const confirmed = await this.verifyKrediPayment(orderNumber, order.krediReference);
             if (!confirmed) {
                 throw new common_1.BadRequestException('Payment has not been completed yet');
             }
