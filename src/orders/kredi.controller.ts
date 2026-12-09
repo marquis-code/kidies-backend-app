@@ -34,19 +34,32 @@ export class KrediController {
 
     const data = body.data || body.transaction || body;
     const reference =
+      body.merchantRef ||
       body.transaction_ref ||
       body.transactionRef ||
       body.reference ||
+      data.merchantRef ||
       data.transaction_ref ||
       data.transactionRef ||
       data.reference ||
       data.sessionRef ||
+      body.remitReference ||
       data.remitReference;
+    const remitReference =
+      body.remitReference ||
+      data.remitReference ||
+      body.sessionId ||
+      data.sessionId ||
+      reference;
     const amount =
       body.amount ??
       body.amountReceived ??
       data.amount ??
       data.amountReceived;
+    const amountReceived =
+      body.amountReceived ??
+      data.amountReceived ??
+      amount;
     const status = String(
       body.status ||
       body.transaction_status ||
@@ -62,7 +75,11 @@ export class KrediController {
     ).toLowerCase();
 
     const receivedSignature = String(signatureKey || signature || '').trim();
-    const valid = this.isValidSignature(receivedSignature, amount, reference, secret);
+    const valid =
+      this.isValidSignature(receivedSignature, amountReceived, remitReference, secret) ||
+      this.isValidSignature(receivedSignature, amount, remitReference, secret) ||
+      this.isValidSignature(receivedSignature, amountReceived, reference, secret) ||
+      this.isValidSignature(receivedSignature, amount, reference, secret);
     if (!valid) {
       this.logger.warn(`Rejected Kredi webhook with invalid signature for ${reference || 'unknown reference'}`);
       return res.status(400).send('Invalid signature');
@@ -81,8 +98,8 @@ export class KrediController {
     try {
       const order = await this.ordersService.markKrediPaid(
         String(reference),
-        Number(amount),
-        String(reference),
+        Number(amountReceived ?? amount),
+        String(remitReference || reference),
       );
       if (!order) {
         this.logger.warn(`Kredi webhook: no order found for ${reference}`);
