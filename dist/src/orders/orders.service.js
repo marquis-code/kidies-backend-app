@@ -698,10 +698,13 @@ let OrdersService = OrdersService_1 = class OrdersService {
             this.logger.error(`Kredi response did not contain a payment URL: ${JSON.stringify(response)}`);
             throw new common_1.BadRequestException('Kredi did not return a payment link.');
         }
-        const paymentId = url.split('/').filter(Boolean).pop() || '';
+        const resolvedUrl = /\.test\./i.test(baseUrl)
+            ? url.replace(/^https?:\/\/(www\.)?wallet\.thekredibank\.com/i, 'https://wallet.test.thekredibank.com')
+            : url;
+        const paymentId = resolvedUrl.split('/').filter(Boolean).pop() || '';
         return {
-            authorization_url: url,
-            payment_link: url,
+            authorization_url: resolvedUrl,
+            payment_link: resolvedUrl,
             payment_id: paymentId,
             reference: orderNumber,
             provider: 'kredi',

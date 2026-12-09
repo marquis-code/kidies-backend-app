@@ -776,10 +776,15 @@ export class OrdersService {
       throw new BadRequestException('Kredi did not return a payment link.');
     }
 
-    const paymentId = url.split('/').filter(Boolean).pop() || '';
+    // Kredi's test API returns the live wallet host even though the payment ID only exists on test.
+    const resolvedUrl = /\.test\./i.test(baseUrl)
+      ? url.replace(/^https?:\/\/(www\.)?wallet\.thekredibank\.com/i, 'https://wallet.test.thekredibank.com')
+      : url;
+
+    const paymentId = resolvedUrl.split('/').filter(Boolean).pop() || '';
     return {
-      authorization_url: url,
-      payment_link: url,
+      authorization_url: resolvedUrl,
+      payment_link: resolvedUrl,
       payment_id: paymentId,
       reference: orderNumber,
       provider: 'kredi',
