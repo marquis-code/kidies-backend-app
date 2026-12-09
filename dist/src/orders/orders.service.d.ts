@@ -34,9 +34,10 @@ export declare class OrdersService {
     cancelByCustomer(id: string, requester: any): Promise<Order>;
     updatePaymentStatus(id: string, paymentStatus: string): Promise<Order>;
     private getKrediConfig;
+    private normalizeKrediPhone;
     private createKrediPaymentLink;
     private krediPaymentSucceeded;
-    verifyKrediPayment(orderNumber: string): Promise<boolean>;
+    verifyKrediPayment(orderNumber: string, paymentId?: string): Promise<boolean>;
     markKrediPaid(orderNumber: string, amount?: number, providerReference?: string): Promise<Order | null>;
     verifyPayment(orderNumber: string, reference?: string): Promise<any>;
     markPaidByReference(reference: string, sessionId?: string): Promise<Order | null>;

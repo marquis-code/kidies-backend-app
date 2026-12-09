@@ -87,10 +87,43 @@ export class Product {
   @Prop([String])
   colors: string[];
 
-  @Prop({ enum: ['girls-12m-12', 'boys-12m-12', 'baby-girls-0-24m', 'baby-boys-0-24m', 'toddler'], default: null })
+  @Prop({
+    enum: [
+      'girls-6-16',
+      'boys-6-16',
+      'toddler-girls-2-5',
+      'toddler-boys-2-5',
+      'baby-0-18m',
+      'baby',
+      'toddler',
+      'girls-12m-12',
+      'boys-12m-12',
+      'baby-girls-0-24m',
+      'baby-boys-0-24m',
+    ],
+    default: null,
+  })
   ageGroup: string;
 
-  @Prop({ enum: ['tops', 'bottoms', 'dresses', 'sets', 'pajamas', 'shoes', 'boots', 'coats-jackets', 'denim-jackets', 'accessories', 'swimwear'], default: null })
+  @Prop({
+    enum: [
+      'tops',
+      't-shirts',
+      'shorts',
+      'bottoms',
+      'dresses',
+      'sets',
+      'pajamas',
+      'costumes',
+      'shoes',
+      'boots',
+      'coats-jackets',
+      'denim-jackets',
+      'accessories',
+      'swimwear',
+    ],
+    default: null,
+  })
   productType: string;
 
   @Prop({ type: [String], default: [] })

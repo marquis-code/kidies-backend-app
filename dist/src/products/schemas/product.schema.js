@@ -131,11 +131,44 @@ __decorate([
     __metadata("design:type", Array)
 ], Product.prototype, "colors", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ enum: ['girls-12m-12', 'boys-12m-12', 'baby-girls-0-24m', 'baby-boys-0-24m', 'toddler'], default: null }),
+    (0, mongoose_1.Prop)({
+        enum: [
+            'girls-6-16',
+            'boys-6-16',
+            'toddler-girls-2-5',
+            'toddler-boys-2-5',
+            'baby-0-18m',
+            'baby',
+            'toddler',
+            'girls-12m-12',
+            'boys-12m-12',
+            'baby-girls-0-24m',
+            'baby-boys-0-24m',
+        ],
+        default: null,
+    }),
     __metadata("design:type", String)
 ], Product.prototype, "ageGroup", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ enum: ['tops', 'bottoms', 'dresses', 'sets', 'pajamas', 'shoes', 'boots', 'coats-jackets', 'denim-jackets', 'accessories', 'swimwear'], default: null }),
+    (0, mongoose_1.Prop)({
+        enum: [
+            'tops',
+            't-shirts',
+            'shorts',
+            'bottoms',
+            'dresses',
+            'sets',
+            'pajamas',
+            'costumes',
+            'shoes',
+            'boots',
+            'coats-jackets',
+            'denim-jackets',
+            'accessories',
+            'swimwear',
+        ],
+        default: null,
+    }),
     __metadata("design:type", String)
 ], Product.prototype, "productType", void 0);
 __decorate([

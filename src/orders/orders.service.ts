@@ -174,8 +174,10 @@ export class OrdersService {
         variant.stockQuantity = stock - taken;
         remaining -= taken;
       }
-      product.markModified('variants');
-      await product.save();
+      await this.productModel.updateOne(
+        { _id: product._id },
+        { $set: { variants: product.variants } },
+      );
     }
   }
 
@@ -192,8 +194,10 @@ export class OrdersService {
         ) || product.variants[0];
       if (variant) {
         variant.stockQuantity = (Number(variant.stockQuantity) || 0) + item.quantity;
-        product.markModified('variants');
-        await product.save();
+        await this.productModel.updateOne(
+          { _id: product._id },
+          { $set: { variants: product.variants } },
+        );
       }
     }
   }

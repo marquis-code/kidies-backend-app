@@ -168,8 +168,7 @@ let OrdersService = OrdersService_1 = class OrdersService {
                 variant.stockQuantity = stock - taken;
                 remaining -= taken;
             }
-            product.markModified('variants');
-            await product.save();
+            await this.productModel.updateOne({ _id: product._id }, { $set: { variants: product.variants } });
         }
     }
     async restoreStock(items) {
@@ -182,8 +181,7 @@ let OrdersService = OrdersService_1 = class OrdersService {
                     String(v.color).toLowerCase() === String(item.color).toLowerCase())) || product.variants[0];
             if (variant) {
                 variant.stockQuantity = (Number(variant.stockQuantity) || 0) + item.quantity;
-                product.markModified('variants');
-                await product.save();
+                await this.productModel.updateOne({ _id: product._id }, { $set: { variants: product.variants } });
             }
         }
     }
