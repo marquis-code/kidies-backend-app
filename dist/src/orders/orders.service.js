@@ -660,8 +660,10 @@ let OrdersService = OrdersService_1 = class OrdersService {
             if (err instanceof common_1.BadRequestException) {
                 throw err;
             }
-            this.logger.error(`Kredi payment link creation failed: ${err?.message}`);
-            throw new common_1.BadRequestException('Kredi could not create a payment link. Please try again or choose cash on delivery.');
+            const cause = err?.cause?.code || err?.cause?.message || '';
+            const detail = cause ? `${err?.message} (${cause})` : err?.message || 'Unknown error';
+            this.logger.error(`Kredi payment link creation failed for ${baseUrl}: ${detail}`);
+            throw new common_1.BadRequestException(`Kredi request failed (${baseUrl}): ${detail}`);
         }
         const data = response?.data || response;
         const url = data?.link ||

@@ -731,9 +731,11 @@ export class OrdersService {
       if (err instanceof BadRequestException) {
         throw err;
       }
-      this.logger.error(`Kredi payment link creation failed: ${err?.message}`);
+      const cause = err?.cause?.code || err?.cause?.message || '';
+      const detail = cause ? `${err?.message} (${cause})` : err?.message || 'Unknown error';
+      this.logger.error(`Kredi payment link creation failed for ${baseUrl}: ${detail}`);
       throw new BadRequestException(
-        'Kredi could not create a payment link. Please try again or choose cash on delivery.',
+        `Kredi request failed (${baseUrl}): ${detail}`,
       );
     }
 
