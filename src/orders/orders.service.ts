@@ -658,12 +658,12 @@ export class OrdersService {
     const secret = (process.env.KREDI_SECRET_KEY || '').replace(/^["']|["']$/g, '').trim();
     const apiKey = (process.env.KREDI_API_KEY || '').replace(/^["']|["']$/g, '').trim();
     const rawBaseUrl = (
-      process.env.KREDI_BASE_URL || 'https://collection-api.kredimfb.com'
+      process.env.KREDI_BASE_URL || 'https://partner.kredimfb.com/collection-api'
     )
       .replace(/^["']|["']$/g, '')
       .trim()
       .replace(/\/+$/, '');
-    const baseUrl = rawBaseUrl || 'https://collection-api.kredimfb.com';
+    const baseUrl = rawBaseUrl || 'https://partner.kredimfb.com/collection-api';
     return { secret, apiKey, baseUrl };
   }
 
@@ -702,9 +702,11 @@ export class OrdersService {
     const firstName = String(customer?.firstName || '').trim() || 'Customer';
     const lastName = String(customer?.lastName || '').trim() || 'Customer';
 
-    const paymentLinkUrl = baseUrl.endsWith('/api/link/generate')
+    const paymentLinkUrl = baseUrl.endsWith('/link/generate')
       ? baseUrl
-      : `${baseUrl}/api/link/generate`;
+      : baseUrl.endsWith('/collection-api')
+        ? `${baseUrl}/link/generate`
+        : `${baseUrl}/api/link/generate`;
 
     let response: any;
     let raw = '';

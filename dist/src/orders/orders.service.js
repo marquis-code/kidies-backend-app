@@ -599,11 +599,11 @@ let OrdersService = OrdersService_1 = class OrdersService {
     getKrediConfig() {
         const secret = (process.env.KREDI_SECRET_KEY || '').replace(/^["']|["']$/g, '').trim();
         const apiKey = (process.env.KREDI_API_KEY || '').replace(/^["']|["']$/g, '').trim();
-        const rawBaseUrl = (process.env.KREDI_BASE_URL || 'https://collection-api.kredimfb.com')
+        const rawBaseUrl = (process.env.KREDI_BASE_URL || 'https://partner.kredimfb.com/collection-api')
             .replace(/^["']|["']$/g, '')
             .trim()
             .replace(/\/+$/, '');
-        const baseUrl = rawBaseUrl || 'https://collection-api.kredimfb.com';
+        const baseUrl = rawBaseUrl || 'https://partner.kredimfb.com/collection-api';
         return { secret, apiKey, baseUrl };
     }
     normalizeKrediPhone(rawPhone) {
@@ -632,10 +632,15 @@ let OrdersService = OrdersService_1 = class OrdersService {
         const webhookUrl = process.env.KREDI_WEBHOOK_URL || `${publicApiUrl}/webhook/kredi`;
         const firstName = String(customer?.firstName || '').trim() || 'Customer';
         const lastName = String(customer?.lastName || '').trim() || 'Customer';
+        const paymentLinkUrl = baseUrl.endsWith('/link/generate')
+            ? baseUrl
+            : baseUrl.endsWith('/collection-api')
+                ? `${baseUrl}/link/generate`
+                : `${baseUrl}/api/link/generate`;
         let response;
         let raw = '';
         try {
-            const httpResponse = await fetch(`${baseUrl}/api/link/generate`, {
+            const httpResponse = await fetch(paymentLinkUrl, {
                 method: 'POST',
                 headers: {
                     Accept: 'application/json',
@@ -688,7 +693,7 @@ let OrdersService = OrdersService_1 = class OrdersService {
             const cause = err?.cause?.code || err?.cause?.message || '';
             const detail = cause ? `${err?.message} (${cause})` : err?.message || 'Unknown error';
             this.logger.error(`Kredi payment link creation failed for ${baseUrl}: ${detail}`);
-            throw new common_1.BadRequestException(`Kredi request failed (${baseUrl}): ${detail}`);
+            throw new common_1.BadRequestException(`Kredi request failed (${paymentLinkUrl}): ${detail}`);
         }
         const data = response?.data || response;
         const url = data?.link ||
