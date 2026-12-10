@@ -702,10 +702,14 @@ export class OrdersService {
     const firstName = String(customer?.firstName || '').trim() || 'Customer';
     const lastName = String(customer?.lastName || '').trim() || 'Customer';
 
+    const paymentLinkUrl = baseUrl.endsWith('/api/link/generate')
+      ? baseUrl
+      : `${baseUrl}/api/link/generate`;
+
     let response: any;
     let raw = '';
     try {
-      const httpResponse = await fetch(`${baseUrl}/api/link/generate`, {
+      const httpResponse = await fetch(paymentLinkUrl, {
         method: 'POST',
         headers: {
           Accept: 'application/json',
@@ -761,7 +765,7 @@ export class OrdersService {
       const detail = cause ? `${err?.message} (${cause})` : err?.message || 'Unknown error';
       this.logger.error(`Kredi payment link creation failed for ${baseUrl}: ${detail}`);
       throw new BadRequestException(
-        `Kredi request failed (${baseUrl}): ${detail}`,
+        `Kredi request failed (${paymentLinkUrl}): ${detail}`,
       );
     }
 
