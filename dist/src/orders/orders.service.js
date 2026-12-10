@@ -22,6 +22,7 @@ const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const config_1 = require("@nestjs/config");
 const stripe_1 = __importDefault(require("stripe"));
+const undici_1 = require("undici");
 const order_schema_1 = require("./schemas/order.schema");
 const audit_logs_service_1 = require("../audit-logs/audit-logs.service");
 const product_schema_1 = require("../products/schemas/product.schema");
@@ -30,6 +31,20 @@ const setting_schema_1 = require("../settings/schemas/setting.schema");
 const DEFAULT_SHIPPING_FEE = 5.95;
 const DEFAULT_FREE_SHIPPING_THRESHOLD = 30;
 const DEFAULT_TAX_RATE = 8;
+let krediProxyDispatcher = null;
+let krediProxyUrl = '';
+function krediFetch(url, options = {}) {
+    const proxy = process.env.QUOTAGUARDSTATIC_URL ||
+        process.env.KREDI_PROXY_URL ||
+        '';
+    if (!proxy.trim())
+        return fetch(url, options);
+    if (!krediProxyDispatcher || krediProxyUrl !== proxy) {
+        krediProxyDispatcher = new undici_1.ProxyAgent(proxy.trim());
+        krediProxyUrl = proxy;
+    }
+    return (0, undici_1.fetch)(url, { ...options, dispatcher: krediProxyDispatcher });
+}
 let OrdersService = OrdersService_1 = class OrdersService {
     orderModel;
     productModel;
@@ -640,7 +655,7 @@ let OrdersService = OrdersService_1 = class OrdersService {
         let response;
         let raw = '';
         try {
-            const httpResponse = await fetch(paymentLinkUrl, {
+            const httpResponse = await krediFetch(paymentLinkUrl, {
                 method: 'POST',
                 headers: {
                     Accept: 'application/json',
@@ -770,7 +785,7 @@ let OrdersService = OrdersService_1 = class OrdersService {
             }
         }
         try {
-            const response = await fetch(`${baseUrl}/api/payment?perpage=50&keyword=${encodeURIComponent(orderNumber)}`, {
+            const response = await krediFetch(`${baseUrl}/api/payment?perpage=50&keyword=${encodeURIComponent(orderNumber)}`, {
                 headers: {
                     Accept: 'application/json',
                     Authorization: `Bearer ${secret}`,

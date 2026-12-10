@@ -9,6 +9,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
+import { fetch as undiciFetch, ProxyAgent } from 'undici';
 
 import { Order, OrderDocument, ORDER_STATUSES } from './schemas/order.schema';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
@@ -19,6 +20,28 @@ import { Setting, SettingSchema } from '../settings/schemas/setting.schema';
 const DEFAULT_SHIPPING_FEE = 5.95;
 const DEFAULT_FREE_SHIPPING_THRESHOLD = 30;
 const DEFAULT_TAX_RATE = 8;
+
+let krediProxyDispatcher: ProxyAgent | null = null;
+let krediProxyUrl = '';
+
+/**
+ * Kredi requires a whitelisted source IP. QuotaGuard provides the stable
+ * outbound addresses; route only Kredi traffic through it so the rest of the
+ * backend keeps using Railway's normal network.
+ */
+function krediFetch(url: string, options: any = {}): Promise<any> {
+  const proxy =
+    process.env.QUOTAGUARDSTATIC_URL ||
+    process.env.KREDI_PROXY_URL ||
+    '';
+  if (!proxy.trim()) return fetch(url, options);
+  if (!krediProxyDispatcher || krediProxyUrl !== proxy) {
+    krediProxyDispatcher = new ProxyAgent(proxy.trim());
+    krediProxyUrl = proxy;
+  }
+  return undiciFetch(url, { ...options, dispatcher: krediProxyDispatcher as any });
+}
+
 
 @Injectable()
 export class OrdersService {
@@ -711,7 +734,7 @@ export class OrdersService {
     let response: any;
     let raw = '';
     try {
-      const httpResponse = await fetch(paymentLinkUrl, {
+      const httpResponse = await krediFetch(paymentLinkUrl, {
         method: 'POST',
         headers: {
           Accept: 'application/json',
@@ -856,7 +879,7 @@ export class OrdersService {
     }
 
     try {
-      const response = await fetch(
+      const response = await krediFetch(
         `${baseUrl}/api/payment?perpage=50&keyword=${encodeURIComponent(orderNumber)}`,
         {
           headers: {
